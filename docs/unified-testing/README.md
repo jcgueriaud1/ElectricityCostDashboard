@@ -33,3 +33,47 @@ tests of utilities and services, so they stay plain JUnit tests:
 ./mvnw test                                           # unit tests, no network
 ./mvnw test -Dtest.excludedGroups= -Dgroups=network   # only the live-network test
 ```
+
+## Unified UI tests
+
+### Setup
+
+- `pom.xml` imports `org.vaadin.addons:unified-test-bom:${unified.version}` and adds, at test scope:
+  `unified-test-spring`, `browserless-test-spring`, `unified-test-browserless`, `unified-test-playwright` and
+  `unified-test-archunit`. No Selenium adapter.
+- Every UI test extends `LiukuriUiTest` (`src/test/java/com/vesanieminen/froniusvisualizer/ui`), which holds
+  `@UnifiedSpringBootTest`, `@ActiveProfiles("test")` and `@Import(OfflinePriceData.class)`. All test classes share one
+  Spring context, which starts the application on a random port, on Browserless too.
+- `OfflinePriceData` and `application-test.properties` keep the application offline: H2 instead of Postgres, fixed
+  spot prices ending tomorrow, no calls to the price APIs.
+- `src/test/resources/junit-platform.properties` holds the Unified settings. It lets two known console errors through
+  `hasNoErrors()`: the Ko-fi image from an external CDN, and the 504 Vite answers for outdated pre-bundled deps on the
+  first page load in development mode.
+- `UnifiedStyleTest` checks the tests against the tool's style rules (ArchUnit).
+
+### Running
+
+```bash
+./mvnw test                                   # unit tests + UI tests on Browserless (no browser)
+./mvnw test -Pplaywright                      # the same UI tests in Chromium, through Playwright
+./mvnw test -Pplaywright -Dtest=NavigationTest
+```
+
+Playwright downloads its Chromium on the first run. Where a Chromium is installed already, or where the download is
+blocked (as in the sandbox this was written in), point to it:
+
+```bash
+./mvnw test -Pplaywright -Dvaadin.testing.playwright.executable=/opt/pw-browsers/chromium-1243/chrome-linux64/chrome
+```
+
+Browser runs start Vite in development mode. Stop any `spring-boot:run` of the application first: a second Vite for
+the same project fails to start.
+
+### Reading the results
+
+Every run writes its evidence to `target/surefire-reports/unified-evidence/`:
+
+- `summary.md`: the run in a few lines, with its To-dos (failing tests, tests without a check, unnamed controls)
+- `<TestClass>/<test>/user-steps.txt`: the scenario as it ran, one User Step per line, with what each action changed
+- `report.html`: the Unified Report, one offline page. `./mvnw unified:review` serves it on 127.0.0.1 with working
+  Recheck, Replay and "Did you mean" buttons.

@@ -14,6 +14,12 @@
         <vaadin.version>25.3.10</vaadin.version>
         <!-- tests tagged "network" call live web services; run them with -Dtest.excludedGroups= -Dgroups=network -->
         <test.excludedGroups>network</test.excludedGroups>
+        <!-- Unified API for Vaadin UI tests (alpha: one version for every org.vaadin.addons:unified-test-* artifact) -->
+        <unified.version>0.1.0-alpha8</unified.version>
+        <!-- browserless (default) or playwright; the playwright profile sets it -->
+        <vaadin.testing.tool>browserless</vaadin.testing.tool>
+        <!-- empty: Playwright downloads its own Chromium; set a path to use an installed browser -->
+        <vaadin.testing.playwright.executable />
     </properties>
 
     <parent>
@@ -75,6 +81,13 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+            <dependency>
+                <groupId>org.vaadin.addons</groupId>
+                <artifactId>unified-test-bom</artifactId>
+                <version>${unified.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
         </dependencies>
     </dependencyManagement>
 
@@ -128,6 +141,33 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Unified UI tests: one test, run on Browserless (default) or Playwright -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>com.vaadin</groupId>
+            <artifactId>browserless-test-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-browserless</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-playwright</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- the Unified UI Test style as ArchUnit rules, checked by UnifiedStyleTest -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-archunit</artifactId>
             <scope>test</scope>
         </dependency>
         <!-- in-memory database for the "test" profile, in place of Postgres -->
@@ -220,8 +260,16 @@
                     <systemPropertyVariables>
                         <!-- Executor skips its startup fetches from external price APIs -->
                         <initialDataFetchDone>true</initialDataFetchDone>
+                        <vaadin.testing.tool>${vaadin.testing.tool}</vaadin.testing.tool>
+                        <vaadin.testing.playwright.executable>${vaadin.testing.playwright.executable}</vaadin.testing.playwright.executable>
                     </systemPropertyVariables>
                 </configuration>
+            </plugin>
+            <!-- the Review Server: mvn unified:review serves the last run's Unified Report -->
+            <plugin>
+                <groupId>org.vaadin.addons</groupId>
+                <artifactId>unified-test-maven-plugin</artifactId>
+                <version>${unified.version}</version>
             </plugin>
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
@@ -299,6 +347,14 @@
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+
+        <profile>
+            <!-- Runs the Unified UI tests in Chromium through Playwright: mvn test -Pplaywright -->
+            <id>playwright</id>
+            <properties>
+                <vaadin.testing.tool>playwright</vaadin.testing.tool>
+            </properties>
         </profile>
 
         <profile>
