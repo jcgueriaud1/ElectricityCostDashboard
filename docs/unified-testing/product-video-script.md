@@ -1,15 +1,18 @@
-# Product video script: "Liukuri, from spot price to your own bill" (draft)
+# Product video script: "Liukuri, from spot price to your own bill"
 
 An English product video script modelled on the Finnish walkthrough
 [Liukuri Live 26.1.2024](https://youtu.be/Y4Uo0EcBMMI), which the app's own "Videos / help" view embeds.
 
-**Sources.** The video itself could not be reached from the sandbox (YouTube is blocked there), so this script is
-not a translation of what is said in it. It follows the outline the video's description gives in the app
-(`help.liukuri-presentation-description`): what Liukuri is, a short history, how to use it, general tips, the concepts
-of **price fixing** (*hintakiinnitys*, "Locked price" in the English UI) and **consumption impact** (*kulutusvaikutus*,
-"Spot difference" / "Cost effect"), and the author's view on electricity contracts. The screens, labels and steps come
-from the application's code and translations. Lines marked **[from the video]** need the author's own words: fill
-them from the walkthrough, or leave the scene out.
+**Sources.**
+- **The walkthrough's transcript, 0:00–16:16** (Finnish automatic captions, pasted from tactiq.io): the talk's agenda
+  and the story of how Liukuri started. Scene 2 is based on it, and the agenda sets the order of scenes 1, 5 and 8.
+- **The video's description in the app** (`help.liukuri-presentation-description`) for the rest of the outline:
+  general tips, **price fixing** (*hintakiinnitys*, "Locked price" in the English UI), **consumption impact**
+  (*kulutusvaikutus*, "Spot difference" / "Cost effect") and the author's view on electricity contracts.
+- **The application's code and translations** for the screens, labels and steps.
+
+The transcript ends at 16:16, before the calculator walkthrough and the contract part the agenda announces. Lines
+marked **[from the video]** still need the author's own words from the rest of it, or can be left out.
 
 **Format.** Each scene lists what happens on screen, the narration (one caption each, short enough to read in a few
 seconds), and the callouts. It maps onto `ProductVideo`: `title`, `narrate`, `annotate`, `scene(Pace.SLOW, ...)` and
@@ -36,15 +39,21 @@ On screen: the chart view opens on the last week of prices.
 
 Action: click the zoom buttons "1d", then "7d".
 
-## 2. Why Liukuri exists — [from the video]
+## 2. Why Liukuri exists
 
-On screen: the chart, or a title card.
+On screen: a title card, "Autumn 2022", then the chart again. From the walkthrough, 6:43–16:16.
 
 | Narration | Callout |
 |---|---|
-| **[from the video]** One or two lines on why the author built Liukuri and how it started. | — |
+| Liukuri started in the energy crisis of autumn 2022. | — |
+| Its author had just put solar panels on the roof at home, and a fixed-price contract was ending. | — |
+| The offer for the next quarter was 36 c/kWh: about nine times the old price. | — |
+| So the author switched to spot price, and built a small app to follow it. | the price chart |
+| Shared with a Finnish spot-price group, it crashed under thousands of visitors on its first evening. | — |
+| Today it is open source, under the MIT licence, and built with Vaadin. | the "Built with Vaadin" link in the menu |
 
-Can be left out of a short product video.
+Left out on purpose: the speaker's personal background (0:01–6:20), names of the people in the story, and the
+solar-panel prices and payback figures (7:29–10:03), which are one household's numbers rather than the product's.
 
 ## 3. Today and tomorrow — List view (`/lista`)
 
@@ -77,8 +86,9 @@ Action: open "Calculator", then open "Click to show/hide help".
 
 | Narration | Callout |
 |---|---|
-| The calculator answers the real question: what did my consumption cost? | — |
-| Download your hourly consumption from Fingrid Datahub, the national data hub, and drop the file here. | the upload |
+| The calculator answers the question users ask most: what did my consumption cost? | — |
+| Log in to Fingrid Datahub, the national data hub, and select your latest contract. | the help's step 1 |
+| Under energy reporting, download your hourly consumption, and drop the file here. | the upload |
 
 Action: upload the Datahub CSV.
 
@@ -91,6 +101,18 @@ Action: tick "Fixed price" and "Locked price" in "Select calculations", fill in 
 | Narration | Callout |
 |---|---|
 | To compare contracts, add a fixed price, or a locked price. | "Select calculations" |
+
+## 5b. Your own production (optional) — Calculator
+
+From the walkthrough's origin story: the author's own solar panels. Action: tick "Spot production price", upload a
+Datahub production file.
+
+| Narration | Callout |
+|---|---|
+| With solar panels, upload your production too: Liukuri values it at the spot price of each hour. | "Drop Fingrid production file here" |
+| Add your production contract's margin, and see what your panels earned. | "Production margin" |
+
+Needs a production CSV: the repository has none, so record it with an anonymised export or leave the scene out.
 
 ## 6. Consumption impact — the Summary
 
@@ -119,7 +141,7 @@ On screen: the Summary, with spot, fixed and locked totals side by side.
 | Narration | Callout |
 |---|---|
 | Spot, fixed or locked: the calculator compares them on your own past consumption. | the totals |
-| **[from the video]** The author's view of a sensible contract in the current situation. | — |
+| **[from the video]** The author's view of a sensible contract in the current situation. Not in the transcript's first 16 minutes; the agenda puts it at the end of the talk. | — |
 
 A product video should not recommend a contract or a company: keep the first line, and drop or reword the second.
 
