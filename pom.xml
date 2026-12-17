@@ -170,6 +170,12 @@
             <artifactId>unified-test-archunit</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- narration, callouts and title cards for the product video, drawn only when it is recorded -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-product-video</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- in-memory database for the "test" profile, in place of Postgres -->
         <dependency>
             <groupId>com.h2database</groupId>

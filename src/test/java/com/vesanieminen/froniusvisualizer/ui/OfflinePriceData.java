@@ -2,12 +2,17 @@ package com.vesanieminen.froniusvisualizer.ui;
 
 import com.fatboyindustrial.gsonjavatime.Converters;
 import com.google.gson.GsonBuilder;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
+import com.vesanieminen.froniusvisualizer.services.FingridService;
 import com.vesanieminen.froniusvisualizer.services.FmiService;
 import com.vesanieminen.froniusvisualizer.services.Nordpool60MinSpotService;
 import com.vesanieminen.froniusvisualizer.services.NordpoolSpotService;
 import com.vesanieminen.froniusvisualizer.services.PriceCalculatorService;
 import com.vesanieminen.froniusvisualizer.services.SahkovatkainService;
 import com.vesanieminen.froniusvisualizer.services.SpotHintaService;
+import com.vesanieminen.froniusvisualizer.services.model.FingridLiteResponse;
+import com.vesanieminen.froniusvisualizer.services.model.FingridRealtimeResponse;
 import com.vesanieminen.froniusvisualizer.services.model.FmiObservationResponse;
 import com.vesanieminen.froniusvisualizer.services.model.NordpoolPrice;
 import com.vesanieminen.froniusvisualizer.services.model.PakastinResponse;
@@ -22,6 +27,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -47,6 +53,8 @@ public class OfflinePriceData {
 
     static final ZoneId FI = ZoneId.of("Europe/Helsinki");
     static final Path SOURCE = Path.of("pakastin-60min.json");
+    /** Six days of real 3-minute Fingrid production and consumption data, 4 to 9 October 2022. */
+    static final Path FINGRID_SOURCE = Path.of("src/main/resources/data/fingrid/realtimedata.json");
     static final Path WORK_DIR = Path.of("target", "test-price-data");
 
     private static boolean loaded;
@@ -85,12 +93,65 @@ public class OfflinePriceData {
         seedNordpool(Nordpool60MinSpotService.class, Nordpool60MinSpotService.getPriceList(),
                 Nordpool60MinSpotService.getPriceMap(), hourly, weekStart, 1);
 
+        loadFingrid();
+
         // no price prediction, temperature forecast or observations
         setStatic(SahkovatkainService.class, "hourPrices", new ArrayList<SahkovatkainService.HourPrice>());
         setStatic(SpotHintaService.class, "spotHintaResponse", List.of());
         setStatic(FmiService.class, "lastResponse", new FmiObservationResponse(new FmiObservationResponse.FmiObservation[0]));
         setStatic(FmiService.class, "nextUpdate", LocalDateTime.now(FI).plusYears(1));
         loaded = true;
+    }
+
+    /**
+     * Fingrid's production and consumption, moved forward by whole days so that its last day is today, up to now.
+     * The wind production estimate for the next 36 hours repeats the wind production of two days before.
+     */
+    static void loadFingrid() throws Exception {
+        final var json = JsonParser.parseString(Files.readString(FINGRID_SOURCE)).getAsJsonObject();
+        final var lastDay = LocalDate.of(2022, 10, 9);
+        final long shiftDays = ChronoUnit.DAYS.between(lastDay, LocalDate.now(FI));
+        final var now = ZonedDateTime.now(FI);
+
+        final var response = new FingridRealtimeResponse();
+        response.HydroPower = fingridSeries(json.getAsJsonArray("HydroPower"), shiftDays, now);
+        response.NuclearPower = fingridSeries(json.getAsJsonArray("NuclearPower"), shiftDays, now);
+        response.WindPower = fingridSeries(json.getAsJsonArray("WindPower"), shiftDays, now);
+        response.SolarPower = fingridSeries(json.getAsJsonArray("SolarPower"), shiftDays, now);
+        response.Consumption = fingridSeries(json.getAsJsonArray("Consumption"), shiftDays, now);
+        response.NetImportExport = fingridSeries(json.getAsJsonArray("NetImportExport"), shiftDays, now);
+
+        final var windEstimate = new ArrayList<FingridLiteResponse>();
+        for (var data : fingridSeries(json.getAsJsonArray("WindPower"), shiftDays + 2, now.plusHours(36))) {
+            if (data.startTime.isAfter(now)) {
+                final var estimate = new FingridLiteResponse();
+                estimate.startTime = data.startTime;
+                estimate.value = data.value;
+                windEstimate.add(estimate);
+            }
+        }
+        setStatic(FingridService.class, "cachedFingridRealtimeResponse", response);
+        setStatic(FingridService.class, "cachedWindEstimateResponses", windEstimate);
+        FingridService.fingridDataUpdated = now.toLocalDateTime();
+    }
+
+    private static List<FingridRealtimeResponse.Data> fingridSeries(Iterable<JsonElement> source, long shiftDays,
+                                                                   ZonedDateTime until) {
+        final var result = new ArrayList<FingridRealtimeResponse.Data>();
+        for (var element : source) {
+            final var item = element.getAsJsonObject();
+            final var start = ZonedDateTime.parse(item.get("start_time").getAsString())
+                    .withZoneSameInstant(FI).plusDays(shiftDays);
+            // the service keeps one value per quarter hour
+            if (start.isAfter(until) || start.getMinute() % 15 != 1) {
+                continue;
+            }
+            final var data = new FingridRealtimeResponse.Data();
+            data.startTime = start.minusMinutes(1);
+            data.value = item.get("value").getAsDouble();
+            result.add(data);
+        }
+        return result;
     }
 
     /** Hourly prices in EUR/MWh, without VAT, ending tomorrow at 23:00 Finnish time. */

@@ -26,7 +26,7 @@ import static com.vesanieminen.froniusvisualizer.ui.OfflinePriceData.FI;
  */
 class PriceListTest extends LiukuriUiTest {
 
-    private static final DateTimeFormatter DAY = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.US);
+    static final DateTimeFormatter DAY = DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG).withLocale(Locale.US);
 
     @Test
     @DisplayName("A visitor sees today's and tomorrow's prices, with the current quarter hour marked")
