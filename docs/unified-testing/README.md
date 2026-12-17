@@ -77,3 +77,22 @@ Every run writes its evidence to `target/surefire-reports/unified-evidence/`:
 - `<TestClass>/<test>/user-steps.txt`: the scenario as it ran, one User Step per line, with what each action changed
 - `report.html`: the Unified Report, one offline page. `./mvnw unified:review` serves it on 127.0.0.1 with working
   Recheck, Replay and "Did you mean" buttons.
+
+### The tests
+
+| Class | Scenario | Browserless | Playwright |
+|---|---|---|---|
+| `NavigationTest` | Every side navigation entry opens its view, with no error logged (11 runs) | ✔ | ✔ |
+| `PriceListTest` | Today's and tomorrow's prices, the current quarter hour marked, its price with VAT | ✔ | ✔ |
+| `HourlyPricesTest` | The last week's average per hour; narrowing the period to today | ✔ | ✔ |
+| `DailyHourlyPricesTest` | Hourly averages by weekday, with weekday and weekend columns | ✔ | ✔ |
+| `MonthlyPricesTest` | This month's average next to the same month last year | ✔ | ✔ |
+| `PriceCalculatorTest` | Upload a Datahub consumption export, calculate, see the monthly consumption | ✔ | ✔ |
+| `LanguageTest` | Switch to Finnish and back (`@RequiresBrowser`: cookie + page reload) | skipped | ✔ |
+
+Expected values come from the data, not from today's numbers pasted into the test: prices from the services that
+`OfflinePriceData` filled, consumption summed from the uploaded CSV file itself.
+
+Not covered: the Notifications view. Its form shows only once the browser grants a Web Push subscription (a service
+worker and a push service), which neither Browserless nor a headless browser gives. The chart views are only opened by
+`NavigationTest`: what a Highcharts chart draws is not something the Unified API reads.
