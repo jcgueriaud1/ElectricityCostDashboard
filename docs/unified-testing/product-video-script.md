@@ -175,18 +175,29 @@ stay with the two lines above.
 - The talk's calculator ran on hourly prices only. Today there is also a "Price resolution" choice (hour or
   15 min); the script leaves it at its default.
 
-## Notes for recording it as a test
+## Recording
 
-- Scenes 2, 3, 4 and the upload of 5 can be recorded with the current tests' finders: `LiukuriProductVideoTest`
-  already covers 2, the list and 4.
-- Scene 5's price inputs and the locked price are superfields `SuperDoubleField`s, which the Unified finders do not
-  know: typing into them needs the Playwright escape hatch. The checkboxes are findable.
-- Scenes 6 and 7 need consumption whose timing differs from the market's: the bundled `consumption.csv` (2022) is
-  enough, since the offline fixture keeps the price history, shifted by whole weeks.
-- The talk's Datahub screens (log-in, contract, energy reporting) are on Fingrid's site, not in Liukuri: the script
-  narrates them over the calculator's own help steps instead of showing them.
-- A production file for scene 5's solar line is not in the repository: record it with an anonymised export, or
-  leave that line out.
-- Scene 10's notifications need a Web Push subscription, which no test browser grants: show the menu entry only.
-- Not in the talk, so left out: Hourly Prices, Daily hourly prices, Monthly Prices and History Chart. They can be
-  added between scenes 3 and 4 for a longer video.
+`LiukuriProductVideoTest` records this script, scene by scene (about 4.5 minutes with a voice):
+
+```bash
+./mvnw test -Pplaywright -Dvaadin.testing.video=on -Dtest=LiukuriProductVideoTest
+```
+
+The CI's "Product video" job records it and voices it with Piper. How it was recorded, and what differs from the
+script:
+
+- Scene 1's title card says "Autumn 2022 / The energy crisis".
+- Scene 2: the legend callouts ("Wind production") are placed on the chart, since the legend items are drawn by
+  Highcharts and a callout takes a component. A narration line was added for the zoom: "Zoom in on a single day, or
+  look back over the whole week."
+- Scene 4: the Datahub screens of the talk are on Fingrid's site, but the calculator's help embeds screenshots of
+  them, so the video scrolls through the help's steps 2 and 2b.
+- Scene 5's price inputs are superfields `SuperDoubleField`s, which the Unified finders do not know: the test types
+  into them through Playwright. Prices used: fixed 9.5, locked 8.5, general transfer 5.26, day 5.11, night 3.12 c/kWh.
+- Scenes 6 and 7 use the bundled `consumption.csv` (January to October 2022): its spot difference is −0.54 c/kWh,
+  and the locked price total is 7.96 c/kWh. Scene 7's "Spot difference" callout points at the monthly results' column.
+- Scene 10 shows the menu entry, then opens the view: its form needs a Web Push subscription, which no test browser
+  grants.
+- Narration in the video says "minus 1" where the script writes "−1", so that the voice reads it.
+- The solar line of scene 5 is narrated over the "Spot production price" option; no production file is uploaded.
+- Not in the talk, so left out: Hourly Prices, Daily hourly prices, Monthly Prices and History Chart.

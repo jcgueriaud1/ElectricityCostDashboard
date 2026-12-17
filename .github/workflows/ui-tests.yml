@@ -105,11 +105,12 @@ jobs:
           -Dexec.mainClass=com.microsoft.playwright.CLI
           -Dexec.classpathScope=test
           -Dexec.args="install-deps chromium"
-      # only the UI tests: the unit tests ran in the Browserless job
+      # only the UI tests: the unit tests ran in the Browserless job. The product video tells a desktop story (at
+      # phone size the chart's zoom buttons fold into a menu), and its own job below records it.
       - name: UI tests on Playwright at ${{ matrix.viewport.size }}
         run: >
           ./mvnw -B -ntp test -Pplaywright
-          -Dtest='com.vesanieminen.froniusvisualizer.ui.*Test'
+          -Dtest='com.vesanieminen.froniusvisualizer.ui.*Test,!LiukuriProductVideoTest'
           -Dvaadin.testing.viewport=${{ matrix.viewport.size }}
           -Dvaadin.testing.layout-checks=on -Dvaadin.testing.layout-checks.screenshots=on
           -Dvaadin.testing.playwright.trace=on-failure

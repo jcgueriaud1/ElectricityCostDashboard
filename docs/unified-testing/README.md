@@ -104,7 +104,7 @@ Every run writes its evidence to `target/surefire-reports/unified-evidence/`:
 | `MonthlyPricesTest` | This month's average next to the same month last year | ✔ | ✔ |
 | `PriceCalculatorTest` | Upload a Datahub consumption export, calculate, see the monthly consumption | ✔ | ✔ |
 | `LanguageTest` | Switch to Finnish and back (`@RequiresBrowser`: cookie + page reload) | skipped | ✔ |
-| `LiukuriProductVideoTest` | The product video's journey: chart, list, hourly prices, calculator | ✔ | ✔ |
+| `LiukuriProductVideoTest` | The product video: chart, column charts, list, then the calculator with fixed, transfer and locked prices (`@RequiresTestingTool(PLAYWRIGHT)`) | skipped | ✔ |
 
 Expected values come from the data, not from today's numbers pasted into the test: prices from the services that
 `OfflinePriceData` filled, consumption summed from the uploaded CSV file itself.
@@ -147,9 +147,15 @@ The same tests at every size, with no `@Viewport` in them:
 
 ## Product video
 
-`LiukuriProductVideoTest` is an ordinary Unified UI test that also tells a story: a title card, narration lines
-drawn as captions, callouts on the components it talks about, and a closing card. On Browserless, and on Playwright
-without video, it runs as a plain test of the same journey; the narration costs nothing there.
+`LiukuriProductVideoTest` records [`product-video-script.md`](product-video-script.md), the English script made
+from the Finnish talk *Liukuri Live 26.1.2024*: title cards, narration lines drawn as captions, callouts on the
+components each line talks about, and a closing card. It is also a test: it checks every view it opens and the
+calculator's results, and without video it runs as a plain test of the same journey.
+
+It runs on Playwright only (`@RequiresTestingTool(TestingTool.PLAYWRIGHT)`): it types into the calculator's price
+fields and clicks the chart's zoom buttons through Playwright, and on Browserless the calculator's options cannot be
+ticked (see the findings). The CI's viewport matrix leaves it out: at phone size the chart's zoom buttons fold into a
+menu, and the video is a desktop story; the "Product video" job records it at 1280 × 720.
 
 Record it in Chromium:
 
@@ -182,7 +188,17 @@ Writing it, what made the difference:
 - A callout does not scroll: the grid of results and the upload sit below the fold, so the test scrolls them into
   view through the Playwright escape hatch, `component.tryUnwrap(Locator.class).ifPresent(Locator::scrollIntoViewIfNeeded)`,
   which does nothing on Browserless.
-- `page.findComponent(Chart.class)` puts a callout on a component that has no Unified wrapper.
+- `page.findComponent(Chart.class)` puts a callout on a component that has no Unified wrapper; so do
+  `findComponent(BarChartTemplate.class)` for the Lit column charts and `findComponent(CheckboxGroup.class)`.
+- Pacing for a voice: `narrate(text)` holds a line for its reading time, and a synthetic voice takes longer,
+  more so with numbers. Consecutive lines then pile up behind each other (`voice_product_video.py` reported 18 of 41
+  lines running past their cue). The test's `say(video, text)` holds each line a third longer, and the one line made
+  of numbers holds 7 s: then every line fits.
+- What the Unified API does not reach goes through the escape hatch, in a named `page.step(...)` so it still reads
+  as a user step: the superfields price inputs (`page.unwrap(Page.class).getByRole(TEXTBOX, name)`, `fill`, Tab) and
+  the Highcharts zoom buttons (`chart.unwrap(Locator.class).locator(".highcharts-range-selector-buttons ...")`).
+- The calculator's help embeds Fingrid Datahub screenshots, so the Datahub steps of the talk are shown by scrolling
+  to the help's step texts, without leaving the application.
 - `OfflinePriceData` also seeds Fingrid production data (the bundled October 2022 sample, shifted to this week), so
   the chart shows production instead of "Fingrid API is down currently".
 
@@ -192,8 +208,9 @@ What the trial showed, for this application:
 
 **Worked well**
 
-- The same tests run on Browserless and on Playwright, without code differences: 38 of 39 tests on both
-  (`./mvnw test`: 39 run, 2 skipped; `-Pplaywright`: 39 run, 1 skipped, an existing `@Disabled` unit test).
+- The same tests run on Browserless and on Playwright, without code differences: 37 of 39 tests on both
+  (`./mvnw test`: 39 run, 3 skipped: `LanguageTest`, `LiukuriProductVideoTest` and an existing `@Disabled` unit test;
+  `-Pplaywright`: 39 run, 1 skipped, the `@Disabled` one).
 - Browserless runs are fast (the whole UI suite in seconds after Spring starts), so they suit the everyday loop;
   Playwright covers what needs a browser.
 - `@ParameterizedTest` with a `UnifiedPage` parameter: `NavigationTest` checks the 11 menu entries in one method.
@@ -209,7 +226,16 @@ What the trial showed, for this application:
 - Version floor: the tool needs Vaadin 25.3 and Spring Boot 4.1, so trying it first meant a framework upgrade.
 - Changing language sets a cookie and reloads the page, which Browserless does not support: `LanguageTest` is
   `@RequiresBrowser`.
-- The superfields `SuperDoubleField` ("Spot margin") is not a component the Unified finders know.
+- The superfields `SuperDoubleField` ("Spot margin", the calculator's price inputs) is not a component the Unified
+  finders know, and `findComponent(SuperDoubleField.class).withLabel(...)` finds nothing: its label is not read.
+  The product video types into them through Playwright.
+- Tool bug, Browserless: `UnifiedCheckbox.withLabel("Fixed price").check()` on an option of a `CheckboxGroup` ticks
+  the checkbox but leaves the group's value unchanged (the calculator's options stayed `[SPOT]`), and reports no
+  error; the calculation then leaves the ticked options out. On Playwright the same code works.
+- `findComponent(Image.class).withAccessibleName("Liukuri")` finds no image with `alt="Liukuri"`, and the Findable
+  View does not list images; `withAttribute("alt", "Liukuri")` finds it.
+- `ArchUnit`'s Unified style rule (`UnifiedStyleTest`) caught the product video using Playwright under
+  `@RequiresBrowser`: a test that unwraps a tool's types must say so with `@RequiresTestingTool`.
 - Accessibility findings: the date pickers inside a `DateTimePicker` are reported as unnamed controls. Browserless
   also reports an unnamed combo box on the About view, while Playwright does not.
 - Locale: the UI follows the request locale, which is en-US in both tools. Expected dates and numbers are formatted
