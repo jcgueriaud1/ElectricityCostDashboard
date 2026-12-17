@@ -2,7 +2,7 @@
 
 How this project's tests are set up and run with the
 [Unified API for Vaadin UI tests](https://github.com/parttio/unified-testing-tool) (`0.1.0-alpha8`).
-The plan is in [PLAN.md](PLAN.md). This file is completed as the work goes on.
+The plan is in [PLAN.md](PLAN.md). The trial's outcome is under [Findings](#findings).
 
 ## Existing tests: migration dry run
 
@@ -33,6 +33,21 @@ tests of utilities and services, so they stay plain JUnit tests:
 ./mvnw test                                           # unit tests, no network
 ./mvnw test -Dtest.excludedGroups= -Dgroups=network   # only the live-network test
 ```
+
+## Prerequisite: Vaadin 25.3 and Spring Boot 4.1
+
+The Unified API needs Vaadin 25.3 and Spring Boot 4.1; the project was on Vaadin 24.9 and Spring Boot 3.5. The
+upgrade, in its own commit, took:
+
+- Vaadin 25.3.10, Spring Boot parent 4.1.3, superfields 0.21.2, viritin 3.9.1.
+- `spring-boot-jackson2`: the code uses Jackson 2 (`com.fasterxml`), and Spring Boot 4 defaults to Jackson 3.
+- `org.jetbrains:annotations` (provided): it no longer comes transitively.
+- `MainLayout`: `AppLayout.afterNavigation()` is gone; it implements `AfterNavigationObserver`.
+- `DailyHourlyPricesView`: Grid's `setClassNameGenerator` is now `setPartNameGenerator`.
+- Lumo: `@StyleSheet(Lumo.UTILITY_STYLESHEET)` on `Application` in place of `lumoImports` in `theme.json`, and the
+  `themeComponentStyles` feature flag for the theme's component styles.
+- Highcharts' removed `useUTC` option, and a `process` declaration in `sw.ts`, for the TypeScript check of the
+  frontend build.
 
 ## Unified UI tests
 
@@ -89,6 +104,7 @@ Every run writes its evidence to `target/surefire-reports/unified-evidence/`:
 | `MonthlyPricesTest` | This month's average next to the same month last year | ✔ | ✔ |
 | `PriceCalculatorTest` | Upload a Datahub consumption export, calculate, see the monthly consumption | ✔ | ✔ |
 | `LanguageTest` | Switch to Finnish and back (`@RequiresBrowser`: cookie + page reload) | skipped | ✔ |
+| `LiukuriProductVideoTest` | The product video's journey: chart, list, hourly prices, calculator | ✔ | ✔ |
 
 Expected values come from the data, not from today's numbers pasted into the test: prices from the services that
 `OfflinePriceData` filled, consumption summed from the uploaded CSV file itself.
@@ -96,3 +112,78 @@ Expected values come from the data, not from today's numbers pasted into the tes
 Not covered: the Notifications view. Its form shows only once the browser grants a Web Push subscription (a service
 worker and a push service), which neither Browserless nor a headless browser gives. The chart views are only opened by
 `NavigationTest`: what a Highcharts chart draws is not something the Unified API reads.
+
+## Product video
+
+`LiukuriProductVideoTest` is an ordinary Unified UI test that also tells a story: a title card, narration lines
+drawn as captions, callouts on the components it talks about, and a closing card. On Browserless, and on Playwright
+without video, it runs as a plain test of the same journey; the narration costs nothing there.
+
+Record it in Chromium:
+
+```bash
+./mvnw test -Pplaywright -Dvaadin.testing.video=on -Dtest=LiukuriProductVideoTest
+```
+
+It writes `target/product-videos/liukuri.webm` and its captions, `liukuri.vtt`, besides the test's
+`video.webm` in its evidence directory. Check that the test passed before using the video: a failing run's video ends
+on the failure.
+
+A voice can be added from the captions with the tool's script, which speaks each line at its time with a local
+speech engine and joins it with ffmpeg:
+
+```bash
+sudo apt-get install -y espeak-ng ffmpeg
+python3 <unified-testing-tool>/scripts/voice_product_video.py target/product-videos/liukuri.webm --voice en-us
+# -> target/product-videos/liukuri.voiced.webm
+```
+
+`--engine piper --voice <model>.onnx` gives a natural voice, with a Piper model downloaded beforehand (the sandbox
+could not reach the models' host, so the delivered video uses eSpeak NG). To share it where WebM does not play:
+`ffmpeg -i liukuri.voiced.webm -c:v libx264 -pix_fmt yuv420p -c:a aac liukuri.mp4`.
+
+Writing it, what made the difference:
+
+- `annotate(component, text, Duration.ZERO)` followed by `narrate(...)`: the callout and its caption appear
+  together. With the default hold, the callout is held alone first, under the previous caption.
+- Captions at the bottom (the default). At the top they cover the chart view's price figures and their callouts.
+- A callout does not scroll: the grid of results and the upload sit below the fold, so the test scrolls them into
+  view through the Playwright escape hatch, `component.tryUnwrap(Locator.class).ifPresent(Locator::scrollIntoViewIfNeeded)`,
+  which does nothing on Browserless.
+- `page.findComponent(Chart.class)` puts a callout on a component that has no Unified wrapper.
+- `OfflinePriceData` also seeds Fingrid production data (the bundled October 2022 sample, shifted to this week), so
+  the chart shows production instead of "Fingrid API is down currently".
+
+## Findings
+
+What the trial showed, for this application:
+
+**Worked well**
+
+- The same tests run on Browserless and on Playwright, without code differences: 38 of 39 tests on both
+  (`./mvnw test`: 39 run, 2 skipped; `-Pplaywright`: 39 run, 1 skipped, an existing `@Disabled` unit test).
+- Browserless runs are fast (the whole UI suite in seconds after Spring starts), so they suit the everyday loop;
+  Playwright covers what needs a browser.
+- `@ParameterizedTest` with a `UnifiedPage` parameter: `NavigationTest` checks the 11 menu entries in one method.
+- When a finder misses, the "Did you mean" and View Diff suggestions name the near matches and what the view holds,
+  which made each fix quick (for example the price list's "Current" marker, which only has an aria-label).
+- The evidence (`user-steps.txt`, `summary.md`, `report.html`) reads as the scenario a user ran.
+- The product video comes out of a passing test, so it stays in step with the application.
+
+**Limits met**
+
+- Migration: the OpenRewrite recipes had nothing to convert. The project had no UI tests, only plain unit tests, and
+  an unused TestBench dependency. The dry run also logged 134 recipe warnings unrelated to this project.
+- Version floor: the tool needs Vaadin 25.3 and Spring Boot 4.1, so trying it first meant a framework upgrade.
+- Changing language sets a cookie and reloads the page, which Browserless does not support: `LanguageTest` is
+  `@RequiresBrowser`.
+- The superfields `SuperDoubleField` ("Spot margin") is not a component the Unified finders know.
+- Accessibility findings: the date pickers inside a `DateTimePicker` are reported as unnamed controls. Browserless
+  also reports an unnamed combo box on the About view, while Playwright does not.
+- Locale: the UI follows the request locale, which is en-US in both tools. Expected dates and numbers are formatted
+  in that locale.
+- Development mode: the first browser page load can log Vite 504 errors for outdated pre-bundled dependencies, and
+  the external Ko-fi image fails offline. Both are let through `hasNoErrors()` in `junit-platform.properties`.
+- Speed: the 15-minute price list (two days of quarter hours) takes about 9.5 s to render on Browserless.
+- Chart contents (Highcharts) are not read by the Unified API: the chart views are only checked for opening without
+  errors.
