@@ -113,6 +113,38 @@ Not covered: the Notifications view. Its form shows only once the browser grants
 worker and a push service), which neither Browserless nor a headless browser gives. The chart views are only opened by
 `NavigationTest`: what a Highcharts chart draws is not something the Unified API reads.
 
+## Continuous integration
+
+`.github/workflows/ui-tests.yml` runs on every pull request and every push to `main`:
+
+| Job | What it runs |
+|---|---|
+| Browserless | `./mvnw test`: the unit tests and the UI tests, without a browser |
+| Playwright desktop / tablet / phone | The UI tests in Chromium at `1280x720`, `768x1024` and `375x667`, with the layout checks and their screenshots on |
+| Compare the runs | `CompareRuns` on the four runs: Playwright against Browserless, and tablet and phone against desktop |
+| Product video | Records `LiukuriProductVideoTest` and voices it with Piper's public-domain "ljspeech" voice, through the tool's `voice-product-video` action |
+
+Each job puts its summary on the run's page, and uploads its evidence: `unified-evidence-*`, `unified-comparison`
+(open `comparison/report.html`, with `evidence/` beside it) and `product-video`. In a pull request the summaries also
+diff each changed scenario's User Steps against the last run on `main`, once `main` has one.
+
+The tool's guide runs the Viewport Comparison weekly rather than on every build. Here it runs on every pull request,
+for the trial; for day-to-day use, move the tablet and phone runs to a `schedule:` trigger.
+
+### Viewport Comparison
+
+The same tests at every size, with no `@Viewport` in them:
+
+- On a phone the side navigation is in a closed overlay drawer. `LiukuriUiTest.menuItem(page, label)` opens it as a
+  user does, with `page.find(UnifiedAppLayout.class).openDrawer()`, which does nothing where the drawer is open.
+- On a phone and a tablet the opened drawer covers the navbar's language button: the tool says so (`Found behind the
+  AppLayout drawer`), and `LanguageTest` closes the drawer first when it is an overlay. The comparison shows that
+  extra step as where the runs part.
+- The layout checks report one finding: on a phone the Calculator page scrolls sideways by 136 px.
+
+`NotificationService`'s hourly job made a test fail when it ran at the top of the hour, on H2. Its cron is now the
+`notifications.cron` property, with the same default, and the test profile turns it off (`-`).
+
 ## Product video
 
 `LiukuriProductVideoTest` is an ordinary Unified UI test that also tells a story: a title card, narration lines
@@ -184,5 +216,6 @@ What the trial showed, for this application:
   in that locale.
 - Development mode: the first browser page load can log Vite 504 errors for outdated pre-bundled dependencies, and
   the external Ko-fi image fails offline. Both are let through `hasNoErrors()` in `junit-platform.properties`.
+- At phone size the Calculator page scrolls sideways by 136 px (a Layout Finding of the Viewport Comparison).
 - Chart contents (Highcharts) are not read by the Unified API: the chart views are only checked for opening without
   errors.
