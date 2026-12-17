@@ -11,13 +11,13 @@
 
     <properties>
         <java.version>21</java.version>
-        <vaadin.version>24.9.8</vaadin.version>
+        <vaadin.version>25.3.10</vaadin.version>
     </properties>
 
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.9</version>
+        <version>4.1.3</version>
     </parent>
 
     <repositories>
@@ -133,6 +133,17 @@
             <artifactId>vaadin-testbench-junit5</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Spring Boot 4 defaults to Jackson 3; the app still uses Jackson 2 (com.fasterxml.jackson) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson2</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <version>26.0.2</version>
+            <scope>provided</scope>
+        </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
             <artifactId>gson</artifactId>
@@ -159,7 +170,7 @@
         <dependency>
             <groupId>pl.unforgiven</groupId>
             <artifactId>superfields</artifactId>
-            <version>0.19.2</version>
+            <version>0.21.2</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -168,7 +179,7 @@
         <dependency>
             <groupId>in.virit</groupId>
             <artifactId>viritin</artifactId>
-            <version>2.8.26</version>
+            <version>3.9.1</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>

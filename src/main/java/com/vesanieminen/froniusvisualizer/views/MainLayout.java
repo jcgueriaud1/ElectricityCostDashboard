@@ -1,5 +1,8 @@
 package com.vesanieminen.froniusvisualizer.views;
 
+import com.vaadin.flow.router.AfterNavigationEvent;
+import com.vaadin.flow.router.AfterNavigationObserver;
+
 import com.vaadin.flow.component.AttachEvent;
 import com.vaadin.flow.component.UI;
 import com.vaadin.flow.component.Unit;
@@ -43,7 +46,7 @@ import static com.vesanieminen.froniusvisualizer.util.Utils.enLocale;
 import static com.vesanieminen.froniusvisualizer.util.Utils.fiLocale;
 import static com.vesanieminen.froniusvisualizer.util.Utils.getZoomLevel;
 
-public class MainLayout extends AppLayout implements BeforeEnterObserver {
+public class MainLayout extends AppLayout implements BeforeEnterObserver, AfterNavigationObserver {
 
     public static final String URL_SUFFIX = " ⋅ Liukuri";
     private final ObjectMapperService objectMapperService;
@@ -207,8 +210,7 @@ public class MainLayout extends AppLayout implements BeforeEnterObserver {
     }
 
     @Override
-    protected void afterNavigation() {
-        super.afterNavigation();
+    public void afterNavigation(AfterNavigationEvent event) {
         title.setText(getCurrentPageTitle());
 
         //settingsDialog.open();

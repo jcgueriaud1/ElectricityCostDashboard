@@ -176,7 +176,7 @@ public class DailyHourlyPricesView extends Main {
                 });
 
         // Set a class name generator to style the summary row
-        grid.setClassNameGenerator(item -> {
+        grid.setPartNameGenerator(item -> {
             if (item.containsKey("SummaryRow")) {
                 return "summary-row"; // This class can be used in your CSS to style the row
             }
