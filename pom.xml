@@ -130,6 +130,12 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- in-memory database for the "test" profile, in place of Postgres -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
         <!-- Spring Boot 4 defaults to Jackson 3; the app still uses Jackson 2 (com.fasterxml.jackson) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
@@ -211,6 +217,10 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <configuration>
                     <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <!-- Executor skips its startup fetches from external price APIs -->
+                        <initialDataFetchDone>true</initialDataFetchDone>
+                    </systemPropertyVariables>
                 </configuration>
             </plugin>
             <plugin>
