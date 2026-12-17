@@ -56,6 +56,8 @@ public class OfflinePriceData {
     /** Six days of real 3-minute Fingrid production and consumption data, 4 to 9 October 2022. */
     static final Path FINGRID_SOURCE = Path.of("src/main/resources/data/fingrid/realtimedata.json");
     static final Path WORK_DIR = Path.of("target", "test-price-data");
+    static final Path FILE_60MIN = WORK_DIR.resolve("pakastin-60min.json");
+    static final Path FILE_15MIN = WORK_DIR.resolve("pakastin-15min.json");
 
     private static boolean loaded;
 
@@ -78,14 +80,9 @@ public class OfflinePriceData {
         }
         final var hourly = shiftedHourlyPrices();
         Files.createDirectories(WORK_DIR);
-
-        final var file60 = WORK_DIR.resolve("pakastin-60min.json");
-        Files.writeString(file60, toPakastinJson(hourly, 1));
-        PriceCalculatorService.readSpotFileAndUpdateSpotData_60min(file60.toString());
-
-        final var file15 = WORK_DIR.resolve("pakastin-15min.json");
-        Files.writeString(file15, toPakastinJson(hourly, 4));
-        PriceCalculatorService.readSpotFileAndUpdateSpotData(file15.toString());
+        Files.writeString(FILE_60MIN, toPakastinJson(hourly, 1));
+        Files.writeString(FILE_15MIN, toPakastinJson(hourly, 4));
+        loadCalculatorPrices();
 
         final var weekStart = LocalDate.now(FI).minusDays(7).atStartOfDay(FI).toInstant();
         seedNordpool(NordpoolSpotService.class, NordpoolSpotService.getPriceList(), NordpoolSpotService.getPriceMap(),
@@ -101,6 +98,22 @@ public class OfflinePriceData {
         setStatic(FmiService.class, "lastResponse", new FmiObservationResponse(new FmiObservationResponse.FmiObservation[0]));
         setStatic(FmiService.class, "nextUpdate", LocalDateTime.now(FI).plusYears(1));
         loaded = true;
+    }
+
+    /**
+     * Puts this class's prices back into {@code PriceCalculatorService}, once they were loaded. Unit tests such as
+     * {@code UtilsTest} load their own price files into it, and they share the JVM with the UI tests: each UI test
+     * class calls this first, so it never reads what a unit test left there.
+     */
+    public static synchronized void restoreCalculatorPrices() {
+        if (loaded) {
+            loadCalculatorPrices();
+        }
+    }
+
+    private static void loadCalculatorPrices() {
+        PriceCalculatorService.readSpotFileAndUpdateSpotData_60min(FILE_60MIN.toString());
+        PriceCalculatorService.readSpotFileAndUpdateSpotData(FILE_15MIN.toString());
     }
 
     /**

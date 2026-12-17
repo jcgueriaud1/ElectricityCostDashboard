@@ -21,6 +21,7 @@ import static com.vesanieminen.froniusvisualizer.services.PriceCalculatorService
 import static com.vesanieminen.froniusvisualizer.services.PriceCalculatorService.calculateSpotElectricityPriceDetails;
 import static com.vesanieminen.froniusvisualizer.services.PriceCalculatorService.getFingridUsageData;
 import static com.vesanieminen.froniusvisualizer.services.PriceCalculatorService.readSpotFileAndUpdateSpotData;
+import static com.vesanieminen.froniusvisualizer.services.PriceCalculatorService.readSpotFileAndUpdateSpotData_60min;
 import static com.vesanieminen.froniusvisualizer.util.Utils.calculateMonthsInvolved;
 import static com.vesanieminen.froniusvisualizer.util.Utils.dateTimeFormatter;
 import static com.vesanieminen.froniusvisualizer.util.Utils.fiZoneID;
@@ -157,7 +158,7 @@ public class UtilsTest {
         var consumptionFile = Files.newInputStream(Paths.get("src/main/resources/META-INF/resources/data/consumption-test.csv"));
         final var fingridConsumptionFile = getFingridUsageData(consumptionFile, false);
         // Initialize the calculator data:
-        readSpotFileAndUpdateSpotData("src/main/resources/META-INF/resources/data/2025-jan-oct-hour-prices.json");
+        readSpotFileAndUpdateSpotData_60min("src/main/resources/META-INF/resources/data/2025-jan-oct-hour-prices.json");
         final var from = LocalDateTime.parse("2025-01-01T00:00");
         final var to = LocalDateTime.parse("2025-09-30T23:00");
         final var spotCalculation = calculateSpotElectricityPriceDetails(fingridConsumptionFile.data(), 0, false, from.atZone(fiZoneID).toInstant(), to.atZone(fiZoneID).toInstant(), false);
