@@ -184,6 +184,5 @@ What the trial showed, for this application:
   in that locale.
 - Development mode: the first browser page load can log Vite 504 errors for outdated pre-bundled dependencies, and
   the external Ko-fi image fails offline. Both are let through `hasNoErrors()` in `junit-platform.properties`.
-- Speed: the 15-minute price list (two days of quarter hours) takes about 9.5 s to render on Browserless.
 - Chart contents (Highcharts) are not read by the Unified API: the chart views are only checked for opening without
   errors.
