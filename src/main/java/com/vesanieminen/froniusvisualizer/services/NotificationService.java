@@ -86,7 +86,7 @@ public class NotificationService {
         repository.deleteAllBySubscriptionId(userId);
     }
 
-    @Scheduled(cron = "0 0 * * * *")
+    @Scheduled(cron = "${notifications.cron:0 0 * * * *}")
     public void sendNotifications() {
         log.info("Starting to send hourly notifications...");
 

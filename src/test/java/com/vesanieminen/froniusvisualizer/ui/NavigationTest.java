@@ -50,7 +50,7 @@ class NavigationTest extends LiukuriUiTest {
     void opensViewFromMenu(String label, Class<? extends Component> view, UnifiedPage page) {
         // given
         page.navigate(AboutView.class);
-        UnifiedSideNavItem item = page.find(UnifiedSideNavItem.class).withLabel(label);
+        UnifiedSideNavItem item = menuItem(page, label);
 
         // when
         item.click();

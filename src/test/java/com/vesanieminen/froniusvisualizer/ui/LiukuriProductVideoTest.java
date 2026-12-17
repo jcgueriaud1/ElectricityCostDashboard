@@ -8,7 +8,6 @@ import com.vaadin.testing.unified.component.UnifiedButton;
 import com.vaadin.testing.unified.component.UnifiedDetails;
 import com.vaadin.testing.unified.component.UnifiedGrid;
 import com.vaadin.testing.unified.component.UnifiedHeading;
-import com.vaadin.testing.unified.component.UnifiedSideNavItem;
 import com.vaadin.testing.unified.component.UnifiedSpan;
 import com.vaadin.testing.unified.component.UnifiedUpload;
 import com.vaadin.testing.unified.productvideo.ProductVideo;
@@ -63,7 +62,7 @@ class LiukuriProductVideoTest extends LiukuriUiTest {
         }
 
         // the price list: every quarter hour of today and tomorrow
-        video.scene(Pace.SLOW, () -> page.find(UnifiedSideNavItem.class).withLabel("List").click());
+        video.scene(Pace.SLOW, () -> menuItem(page, "List").click());
         assertThat(page).isAt(PriceListView.class);
         final var today = page.find(UnifiedHeading.class)
                 .withText(PriceListTest.DAY.format(LocalDate.now(FI)));
@@ -74,7 +73,7 @@ class LiukuriProductVideoTest extends LiukuriUiTest {
         }
 
         // the hourly averages: when to run the dishwasher
-        video.scene(Pace.SLOW, () -> page.find(UnifiedSideNavItem.class).withLabel("Hourly Prices").click());
+        video.scene(Pace.SLOW, () -> menuItem(page, "Hourly Prices").click());
         assertThat(page).isAt(HourlyPricesView.class);
         final var hours = page.find(UnifiedGrid.class);
         assertThat(hours).hasRowCount(24);
@@ -84,7 +83,7 @@ class LiukuriProductVideoTest extends LiukuriUiTest {
         }
 
         // the calculator: what the consumption of a household cost
-        video.scene(Pace.SLOW, () -> page.find(UnifiedSideNavItem.class).withLabel("Calculator").click());
+        video.scene(Pace.SLOW, () -> menuItem(page, "Calculator").click());
         assertThat(page).isAt(PriceCalculatorView.class);
         final var upload = page.find(UnifiedUpload.class).visible();
         scrollIntoView(upload);
