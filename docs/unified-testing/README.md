@@ -221,19 +221,26 @@ What the trial showed, for this application:
 
 **Limits met**
 
+All of them are filed in the tool's tracker under
+[parttio/unified-testing-tool#1198](https://github.com/parttio/unified-testing-tool/issues/1198), one sub-issue each.
+
 - Migration: the OpenRewrite recipes had nothing to convert. The project had no UI tests, only plain unit tests, and
   an unused TestBench dependency. The dry run also logged 134 recipe warnings unrelated to this project.
 - Version floor: the tool needs Vaadin 25.3 and Spring Boot 4.1, so trying it first meant a framework upgrade.
 - Changing language sets a cookie and reloads the page, which Browserless does not support: `LanguageTest` is
   `@RequiresBrowser`.
 - The superfields `SuperDoubleField` ("Spot margin", the calculator's price inputs) is not a component the Unified
-  finders know, and `findComponent(SuperDoubleField.class).withLabel(...)` finds nothing: its label is not read.
-  The product video types into them through Playwright.
+  finders know: it passes its label to the `SuperTextField` inside it, so `UnifiedCustomField.withLabel(...)` and
+  `findComponent(SuperDoubleField.class).withLabel(...)` find nothing, while
+  `findComponent(SuperTextField.class).withLabel("Fixed price")` works on both tools. The product video types into
+  them through Playwright. ([#1203](https://github.com/parttio/unified-testing-tool/issues/1203))
 - Tool bug, Browserless: `UnifiedCheckbox.withLabel("Fixed price").check()` on an option of a `CheckboxGroup` ticks
   the checkbox but leaves the group's value unchanged (the calculator's options stayed `[SPOT]`), and reports no
   error; the calculation then leaves the ticked options out. On Playwright the same code works.
+  ([#1199](https://github.com/parttio/unified-testing-tool/issues/1199))
 - `findComponent(Image.class).withAccessibleName("Liukuri")` finds no image with `alt="Liukuri"`, and the Findable
   View does not list images; `withAttribute("alt", "Liukuri")` finds it.
+  ([#1200](https://github.com/parttio/unified-testing-tool/issues/1200))
 - `ArchUnit`'s Unified style rule (`UnifiedStyleTest`) caught the product video using Playwright under
   `@RequiresBrowser`: a test that unwraps a tool's types must say so with `@RequiresTestingTool`.
 - Accessibility findings: the date pickers inside a `DateTimePicker` are reported as unnamed controls. Browserless
