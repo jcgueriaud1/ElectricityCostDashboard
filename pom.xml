@@ -11,13 +11,21 @@
 
     <properties>
         <java.version>21</java.version>
-        <vaadin.version>24.9.8</vaadin.version>
+        <vaadin.version>25.3.10</vaadin.version>
+        <!-- tests tagged "network" call live web services; run them with -Dtest.excludedGroups= -Dgroups=network -->
+        <test.excludedGroups>network</test.excludedGroups>
+        <!-- Unified API for Vaadin UI tests (alpha: one version for every org.vaadin.addons:unified-test-* artifact) -->
+        <unified.version>0.1.0-alpha8</unified.version>
+        <!-- browserless (default) or playwright; the playwright profile sets it -->
+        <vaadin.testing.tool>browserless</vaadin.testing.tool>
+        <!-- empty: Playwright downloads its own Chromium; set a path to use an installed browser -->
+        <vaadin.testing.playwright.executable />
     </properties>
 
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>3.5.9</version>
+        <version>4.1.3</version>
     </parent>
 
     <repositories>
@@ -70,6 +78,13 @@
                 <groupId>com.vaadin</groupId>
                 <artifactId>vaadin-bom</artifactId>
                 <version>${vaadin.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>org.vaadin.addons</groupId>
+                <artifactId>unified-test-bom</artifactId>
+                <version>${unified.version}</version>
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
@@ -128,10 +143,55 @@
             <artifactId>spring-boot-starter-test</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Unified UI tests: one test, run on Browserless (default) or Playwright -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-spring</artifactId>
+            <scope>test</scope>
+        </dependency>
         <dependency>
             <groupId>com.vaadin</groupId>
-            <artifactId>vaadin-testbench-junit5</artifactId>
+            <artifactId>browserless-test-spring</artifactId>
             <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-browserless</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-playwright</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- the Unified UI Test style as ArchUnit rules, checked by UnifiedStyleTest -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-archunit</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- narration, callouts and title cards for the product video, drawn only when it is recorded -->
+        <dependency>
+            <groupId>org.vaadin.addons</groupId>
+            <artifactId>unified-test-product-video</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- in-memory database for the "test" profile, in place of Postgres -->
+        <dependency>
+            <groupId>com.h2database</groupId>
+            <artifactId>h2</artifactId>
+            <scope>test</scope>
+        </dependency>
+        <!-- Spring Boot 4 defaults to Jackson 3; the app still uses Jackson 2 (com.fasterxml.jackson) -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-jackson2</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.jetbrains</groupId>
+            <artifactId>annotations</artifactId>
+            <version>26.0.2</version>
+            <scope>provided</scope>
         </dependency>
         <dependency>
             <groupId>com.google.code.gson</groupId>
@@ -159,7 +219,7 @@
         <dependency>
             <groupId>pl.unforgiven</groupId>
             <artifactId>superfields</artifactId>
-            <version>0.19.2</version>
+            <version>0.21.2</version>
         </dependency>
         <dependency>
             <groupId>org.projectlombok</groupId>
@@ -168,7 +228,7 @@
         <dependency>
             <groupId>in.virit</groupId>
             <artifactId>viritin</artifactId>
-            <version>2.8.26</version>
+            <version>3.9.1</version>
         </dependency>
         <dependency>
             <groupId>org.apache.commons</groupId>
@@ -198,6 +258,25 @@
             </resource>
         </resources>
         <plugins>
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <excludedGroups>${test.excludedGroups}</excludedGroups>
+                    <systemPropertyVariables>
+                        <!-- Executor skips its startup fetches from external price APIs -->
+                        <initialDataFetchDone>true</initialDataFetchDone>
+                        <vaadin.testing.tool>${vaadin.testing.tool}</vaadin.testing.tool>
+                        <vaadin.testing.playwright.executable>${vaadin.testing.playwright.executable}</vaadin.testing.playwright.executable>
+                    </systemPropertyVariables>
+                </configuration>
+            </plugin>
+            <!-- the Review Server: mvn unified:review serves the last run's Unified Report -->
+            <plugin>
+                <groupId>org.vaadin.addons</groupId>
+                <artifactId>unified-test-maven-plugin</artifactId>
+                <version>${unified.version}</version>
+            </plugin>
             <plugin>
                 <groupId>io.github.git-commit-id</groupId>
                 <artifactId>git-commit-id-maven-plugin</artifactId>
@@ -274,6 +353,14 @@
                     </plugin>
                 </plugins>
             </build>
+        </profile>
+
+        <profile>
+            <!-- Runs the Unified UI tests in Chromium through Playwright: mvn test -Pplaywright -->
+            <id>playwright</id>
+            <properties>
+                <vaadin.testing.tool>playwright</vaadin.testing.tool>
+            </properties>
         </profile>
 
         <profile>

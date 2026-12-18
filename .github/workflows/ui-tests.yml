@@ -1,0 +1,191 @@
+name: UI tests
+
+# The unit tests and the Unified UI tests on Browserless, the same UI tests in Chromium through Playwright at three
+# Viewports with the layout checks on, a comparison of all those runs, and the product video.
+# Directions: docs/unified-testing/README.md
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ui-tests-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+  actions: read   # to download the base branch's evidence
+
+env:
+  UNIFIED_VERSION: 0.1.0-alpha8
+
+jobs:
+  browserless:
+    name: Browserless
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # history and the base branch, for "Changed in this PR" in the job summary
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch the pull request's base branch
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+      # the base branch's last User Steps, to diff each changed scenario against them
+      - name: Download the base branch's last User Steps
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          for run in $(gh run list --workflow ui-tests.yml --branch "$GITHUB_BASE_REF" --event push \
+              --status completed --limit 5 --json databaseId --jq '.[].databaseId'); do
+            gh run download "$run" --name unified-evidence-browserless --dir "$RUNNER_TEMP/base-user-steps" && break
+            rm -rf "$RUNNER_TEMP/base-user-steps"
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Unit tests and UI tests on Browserless
+        run: ./mvnw -B -ntp test -Dvaadin.testing.user-steps.baseline-dir="$RUNNER_TEMP/base-user-steps"
+      - name: Upload Unified evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unified-evidence-browserless
+          path: target/surefire-reports/unified-evidence/
+          if-no-files-found: ignore
+
+  playwright:
+    name: Playwright ${{ matrix.viewport.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # desktop is the reference of the Viewport Comparison, and the size every other run uses
+        viewport:
+          - { name: desktop, size: 'desktop:1280x720' }
+          - { name: tablet, size: 'tablet:768x1024' }
+          - { name: phone, size: 'phone:375x667' }
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Fetch the pull request's base branch
+        if: github.event_name == 'pull_request'
+        run: git fetch --no-tags origin "+refs/heads/${GITHUB_BASE_REF}:refs/remotes/origin/${GITHUB_BASE_REF}"
+      - name: Download the base branch's last User Steps
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ARTIFACT: unified-evidence-playwright-${{ matrix.viewport.name }}
+        run: |
+          for run in $(gh run list --workflow ui-tests.yml --branch "$GITHUB_BASE_REF" --event push \
+              --status completed --limit 5 --json databaseId --jq '.[].databaseId'); do
+            gh run download "$run" --name "$ARTIFACT" --dir "$RUNNER_TEMP/base-user-steps" && break
+            rm -rf "$RUNNER_TEMP/base-user-steps"
+          done
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile
+        run: ./mvnw -B -ntp test-compile
+      # the libraries Chromium needs on the runner; the first test downloads Chromium itself
+      - name: Install the libraries Chromium needs
+        run: >
+          ./mvnw -B -ntp exec:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI
+          -Dexec.classpathScope=test
+          -Dexec.args="install-deps chromium"
+      # only the UI tests: the unit tests ran in the Browserless job. The product video tells a desktop story (at
+      # phone size the chart's zoom buttons fold into a menu), and its own job below records it.
+      - name: UI tests on Playwright at ${{ matrix.viewport.size }}
+        run: >
+          ./mvnw -B -ntp test -Pplaywright
+          -Dtest='com.vesanieminen.froniusvisualizer.ui.*Test,!LiukuriProductVideoTest'
+          -Dvaadin.testing.viewport=${{ matrix.viewport.size }}
+          -Dvaadin.testing.layout-checks=on -Dvaadin.testing.layout-checks.screenshots=on
+          -Dvaadin.testing.playwright.trace=on-failure
+          -Dvaadin.testing.user-steps.baseline-dir="$RUNNER_TEMP/base-user-steps"
+      - name: Upload Unified evidence
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: unified-evidence-playwright-${{ matrix.viewport.name }}
+          path: target/surefire-reports/unified-evidence/
+          if-no-files-found: ignore
+
+  # Browserless against Playwright, and the three Viewports against desktop: report-only
+  compare:
+    name: Compare the runs
+    needs: [browserless, playwright]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Download the jobs' Unified evidence
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run download "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY" --pattern 'unified-evidence-*' --dir evidence || true
+      - name: Compare the runs
+        run: |
+          ./mvnw -B -ntp -q dependency:copy -Dartifact=org.vaadin.addons:unified-test-api:$UNIFIED_VERSION -DoutputDirectory=tools
+          java -cp "tools/*" com.vaadin.testing.unified.report.CompareRuns --out comparison evidence/* || [ $? -eq 2 ]
+      # comparison/report.html reads the runs from evidence/: keep both
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: unified-comparison
+          path: |
+            comparison/
+            evidence/
+
+  product-video:
+    name: Product video
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      # Piper's en_US "ljspeech" voice, as the Unified API's own videos use: trained from scratch on the public-domain
+      # LJ Speech dataset, pinned to a revision. Another voice: check its MODEL_CARD's licence allows a published video.
+      VOICE: https://huggingface.co/rhasspy/piper-voices/resolve/8906ee338f2b6ae9049217f711d93875525f4eb6/en/en_US/ljspeech/medium/en_US-ljspeech-medium.onnx
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+      - name: Compile
+        run: ./mvnw -B -ntp test-compile
+      - name: Install the libraries Chromium needs
+        run: >
+          ./mvnw -B -ntp exec:java
+          -Dexec.mainClass=com.microsoft.playwright.CLI
+          -Dexec.classpathScope=test
+          -Dexec.args="install-deps chromium"
+      - name: Record the product video
+        run: ./mvnw -B -ntp test -Pplaywright -Dvaadin.testing.video=on -Dtest=LiukuriProductVideoTest
+      - name: Voice it from its captions
+        uses: parttio/unified-testing-tool/.github/actions/voice-product-video@unified-test-0.1.0-alpha8
+        with:
+          videos: target/product-videos/*.webm
+          engine: piper
+          voice: ${{ env.VOICE }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: product-video
+          path: target/product-videos/
